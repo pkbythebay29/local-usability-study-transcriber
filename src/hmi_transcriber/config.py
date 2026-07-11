@@ -15,6 +15,7 @@ class WorkspaceConfig(BaseModel):
 
     workspace_root: Path = Path("E:/speech-to-text-local/workspace")
     model_storage_path: Path = Path("E:/Models/hmi-transcriber")
+    temp_root: Path = Path("E:/Cache/speech-to-text-local")
     offline_mode: bool = True
 
 
@@ -32,6 +33,7 @@ class ASRProfileConfig(BaseModel):
     transcription_path: str = "/v1/audio/transcriptions"
     timeout_seconds: int = Field(default=3600, ge=1)
     api_key_env: str | None = None
+    word_timestamps: bool = True
 
 
 class ASRConfig(BaseModel):
@@ -41,7 +43,14 @@ class ASRConfig(BaseModel):
 
     active_profile: str = "default"
     profiles: dict[str, ASRProfileConfig] = Field(
-        default_factory=lambda: {"default": ASRProfileConfig()}
+        default_factory=lambda: {
+            "default": ASRProfileConfig(
+                provider="faster-whisper",
+                model_name="large-v3-turbo",
+                device="auto",
+                compute_type="auto",
+            )
+        }
     )
 
     @model_validator(mode="after")
@@ -56,8 +65,8 @@ class DiarizationProfileConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: Literal["mock", "pyannote"] = "mock"
-    model_name: str = "mock-diarizer"
+    provider: Literal["mock", "simple", "pyannote"] = "simple"
+    model_name: str = "simple-timeline"
     min_speakers: int | None = Field(default=None, ge=1)
     max_speakers: int | None = Field(default=None, ge=1)
 
@@ -79,7 +88,9 @@ class DiarizationConfig(BaseModel):
 
     active_profile: str = "default"
     profiles: dict[str, DiarizationProfileConfig] = Field(
-        default_factory=lambda: {"default": DiarizationProfileConfig()}
+        default_factory=lambda: {
+            "default": DiarizationProfileConfig(provider="simple", model_name="simple-timeline")
+        }
     )
 
     @model_validator(mode="after")
@@ -87,6 +98,14 @@ class DiarizationConfig(BaseModel):
         if self.active_profile not in self.profiles:
             raise ValueError("active_profile must reference a configured diarization profile")
         return self
+
+
+class DenoiseConfig(BaseModel):
+    """Configures lightweight denoise behavior."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    default_mode: Literal["off", "light", "industrial"] = "off"
 
 
 class AppConfig(BaseModel):
@@ -97,3 +116,4 @@ class AppConfig(BaseModel):
     workspace: WorkspaceConfig = Field(default_factory=WorkspaceConfig)
     asr: ASRConfig = Field(default_factory=ASRConfig)
     diarization: DiarizationConfig = Field(default_factory=DiarizationConfig)
+    denoise: DenoiseConfig = Field(default_factory=DenoiseConfig)

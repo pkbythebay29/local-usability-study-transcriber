@@ -47,6 +47,12 @@ class TranscriptDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     study_title: str
+    study_id: str | None = None
+    recording_filename: str = ""
+    duration_seconds: float = Field(default=0, ge=0)
+    languages: list[str] = Field(default_factory=list)
+    provider_id: str = ""
+    model_name: str = ""
     segments: list[TranscriptSegment] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -68,3 +74,11 @@ class TranscriptDocument(BaseModel):
         for segment in self.segments:
             if segment.speaker_id == speaker_id:
                 segment.speaker_name = speaker_name
+
+    def speaker_names(self) -> dict[str, str]:
+        """Return current speaker labels."""
+
+        names: dict[str, str] = {}
+        for segment in self.segments:
+            names[segment.speaker_id] = segment.speaker_name
+        return names
