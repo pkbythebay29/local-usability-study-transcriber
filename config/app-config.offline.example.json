@@ -1,8 +1,8 @@
 {
   "workspace": {
-    "workspace_root": "E:/speech-to-text-local/workspace",
-    "model_storage_path": "E:/Models/hmi-transcriber",
-    "temp_root": "E:/Cache/speech-to-text-local",
+    "workspace_root": "C:/Users/your-user/hmi-transcriber-data/workspace",
+    "model_storage_path": "C:/Users/your-user/hmi-transcriber-data/models",
+    "temp_root": "C:/Users/your-user/hmi-transcriber-data/temp",
     "offline_mode": true
   },
   "asr": {
@@ -11,7 +11,7 @@
       "default": {
         "provider": "faster-whisper",
         "model_name": "large-v3-turbo",
-        "model_path": "E:/Models/hmi-transcriber/faster-whisper-large-v3-turbo",
+        "model_path": "C:/Users/your-user/hmi-transcriber-data/models/faster-whisper-large-v3-turbo",
         "device": "cpu",
         "compute_type": "int8",
         "base_url": null,

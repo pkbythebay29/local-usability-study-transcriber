@@ -9,7 +9,18 @@ You need:
 - Docker Desktop installed on Windows
 - the public Docker image `ghcr.io/pkbythebay29/local-usability-study-transcriber:latest`
 - the Hugging Face inference model snapshot for `large-v3-turbo`
-- an `E:` drive for workspace, temp files, and models
+- any folder you want to use for app data, for example `C:\Users\<you>\hmi-transcriber-data` or `D:\hmi-transcriber-data`
+
+The scripts no longer require `E:`. By default they use:
+
+- data root: `%USERPROFILE%\hmi-transcriber-data`
+- transfer root: `%USERPROFILE%\Downloads\hmi-transcriber-transfer`
+
+You can override those defaults with:
+
+- `HMI_TRANSCRIBER_DATA_ROOT`
+- `HMI_TRANSCRIBER_TRANSFER_ROOT`
+- `HMI_TRANSCRIBER_MODEL_SUBDIR`
 
 ## 1. Pull the Docker image
 
@@ -17,7 +28,17 @@ You need:
 docker pull ghcr.io/pkbythebay29/local-usability-study-transcriber:latest
 ```
 
-## 2. Download the model from Hugging Face
+## 2. Choose your data folder
+
+Example:
+
+```powershell
+set HMI_TRANSCRIBER_DATA_ROOT=D:\hmi-transcriber-data
+```
+
+If you skip this, the scripts use `%USERPROFILE%\hmi-transcriber-data`.
+
+## 3. Download the model from Hugging Face
 
 Recommended model alias:
 
@@ -30,13 +51,13 @@ In the `faster-whisper` build used by this app, that alias resolves to:
 Recommended Windows command:
 
 ```powershell
-docker run --rm -v E:\Models\hmi-transcriber:/data/models ghcr.io/pkbythebay29/local-usability-study-transcriber:latest python scripts/download_hf_model.py --model-name large-v3-turbo --output-dir /data/models/faster-whisper-large-v3-turbo
+docker_download_model.bat
 ```
 
-Or just run:
+Equivalent direct command:
 
 ```powershell
-docker_download_model.bat
+docker run --rm -v %HMI_TRANSCRIBER_DATA_ROOT%\models:/data/models ghcr.io/pkbythebay29/local-usability-study-transcriber:latest python scripts/download_hf_model.py --model-name large-v3-turbo --output-dir /data/models/faster-whisper-large-v3-turbo
 ```
 
 What gets downloaded for inference use:
@@ -53,7 +74,7 @@ Important note:
 - this app expects the `faster-whisper` / CTranslate2 layout above
 - do not use a `.gguf` file for this path
 
-## 3. Start the app
+## 4. Start the app
 
 Recommended Windows command:
 
@@ -61,11 +82,11 @@ Recommended Windows command:
 docker_run_hmi_transcriber.bat
 ```
 
-That launcher mounts these host folders:
+That launcher mounts these host folders under your chosen data root:
 
-- `E:\speech-to-text-local\workspace`
-- `E:\Models\hmi-transcriber`
-- `E:\Cache\speech-to-text-local`
+- `<data-root>\workspace`
+- `<data-root>\models`
+- `<data-root>\temp`
 
 It also sets the container defaults so the app starts in inference-only offline mode and looks for:
 
@@ -73,13 +94,13 @@ It also sets the container defaults so the app starts in inference-only offline 
 - ASR model name: `large-v3-turbo`
 - diarization: `simple`
 
-## 4. Open the UI
+## 5. Open the UI
 
 After the container starts, open:
 
 - [http://localhost:8501](http://localhost:8501)
 
-## 5. Process your first recording
+## 6. Process your first recording
 
 Inside the app:
 
@@ -91,7 +112,7 @@ Inside the app:
 6. Leave `Diarization provider` as `simple`
 7. Click `Start transcription`
 
-## 6. Review and export
+## 7. Review and export
 
 After processing finishes:
 
@@ -101,12 +122,12 @@ After processing finishes:
 - exclude any segments you do not want exported
 - click `Save edits and regenerate exports`
 
-## 7. Find the outputs
+## 8. Find the outputs
 
 Job outputs are written under:
 
 ```text
-E:\speech-to-text-local\workspace\<job-id>\
+<data-root>\workspace\<job-id>\
 ```
 
 Important files:
@@ -118,43 +139,55 @@ Important files:
 - `outputs\transcript.pdf`
 - `outputs\manifest.json`
 
-## 8. Offline machine setup
+## 9. Offline machine setup
 
 On a connected machine:
 
-1. Pull the Docker image
+1. Choose `HMI_TRANSCRIBER_DATA_ROOT`
 2. Run `docker_download_model.bat`
 3. Run `docker_save_image_for_offline.bat`
 4. Copy these to removable storage:
-   - `E:\Models\hmi-transcriber\faster-whisper-large-v3-turbo\`
-   - `E:\transfer\local-usability-study-transcriber-docker-latest.tar`
+   - `<data-root>\models\faster-whisper-large-v3-turbo\`
+   - `<transfer-root>\local-usability-study-transcriber-docker-latest.tar`
 
 On the offline machine:
 
 1. Load the image:
 
 ```powershell
-docker load -i E:\transfer\local-usability-study-transcriber-docker-latest.tar
+docker load -i <transfer-root>\local-usability-study-transcriber-docker-latest.tar
 ```
 
-2. Copy the model folder to:
+2. Copy the model folder under your chosen data root:
 
 ```text
-E:\Models\hmi-transcriber\faster-whisper-large-v3-turbo\
+<data-root>\models\faster-whisper-large-v3-turbo\
 ```
 
-3. Run:
+3. Set `HMI_TRANSCRIBER_DATA_ROOT` if needed, then run:
 
 ```powershell
 docker_run_hmi_transcriber.bat
 ```
 
-## 9. Conda path for developers
+## 10. Conda path for developers
 
-The Conda environment is still the supported development and test path for this repository:
+The Conda environment is still the supported development and test path for this repository. The launcher is now flexible here too.
+
+Default variables:
+
+- `HMI_TRANSCRIBER_CONDA_EXE=%USERPROFILE%\miniconda3\Scripts\conda.exe`
+- `HMI_TRANSCRIBER_ENV_PATH=%USERPROFILE%\hmi-transcriber-conda\hmi-study-transcriber`
+
+Example:
 
 ```powershell
-E:\miniconda3\Scripts\conda.exe env update -p E:\conda-env\hmi-study-transcriber -f environment.yml
+set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
+set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
 ```
 
-Use that path if you are developing the app itself rather than just using it.
+Then run:
+
+```powershell
+start_hmi_transcriber.bat
+```

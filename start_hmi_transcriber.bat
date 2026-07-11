@@ -2,12 +2,12 @@
 setlocal
 
 set "SCRIPT_DIR=%~dp0"
-set "CONDA_EXE=E:\miniconda3\Scripts\conda.exe"
-set "ENV_PATH=E:\conda-env\hmi-study-transcriber"
-set "ENV_PYTHON=%ENV_PATH%\python.exe"
+if not defined HMI_TRANSCRIBER_CONDA_EXE set "HMI_TRANSCRIBER_CONDA_EXE=%USERPROFILE%\miniconda3\Scripts\conda.exe"
+if not defined HMI_TRANSCRIBER_ENV_PATH set "HMI_TRANSCRIBER_ENV_PATH=%USERPROFILE%\hmi-transcriber-conda\hmi-study-transcriber"
+set "ENV_PYTHON=%HMI_TRANSCRIBER_ENV_PATH%\python.exe"
 
-if exist "%CONDA_EXE%" (
-    call "%CONDA_EXE%" run -p "%ENV_PATH%" streamlit run "%SCRIPT_DIR%app.py"
+if exist "%HMI_TRANSCRIBER_CONDA_EXE%" (
+    call "%HMI_TRANSCRIBER_CONDA_EXE%" run -p "%HMI_TRANSCRIBER_ENV_PATH%" streamlit run "%SCRIPT_DIR%app.py"
     exit /b %errorlevel%
 )
 
@@ -17,7 +17,8 @@ if exist "%ENV_PYTHON%" (
 )
 
 echo Neither Conda nor the copied environment python was found.
+echo Set HMI_TRANSCRIBER_CONDA_EXE and HMI_TRANSCRIBER_ENV_PATH if you keep them elsewhere.
 echo Expected one of:
-echo   %CONDA_EXE%
+echo   %HMI_TRANSCRIBER_CONDA_EXE%
 echo   %ENV_PYTHON%
 exit /b 1

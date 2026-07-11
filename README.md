@@ -19,8 +19,27 @@ For normal day-to-day users, the recommended path is now:
 - use the published Docker image
 - download the inference model from Hugging Face with the included helper
 - run the app with the included Windows Docker launcher
+- choose any data root you want instead of being tied to `E:`
 
 Conda remains the supported development and validation path for this repository.
+
+## Folder Flexibility
+
+The app and helper scripts no longer require `E:`.
+
+Default locations:
+
+- data root: `%USERPROFILE%\hmi-transcriber-data`
+- transfer root: `%USERPROFILE%\Downloads\hmi-transcriber-transfer`
+- Conda env path for the Windows launcher: `%USERPROFILE%\hmi-transcriber-conda\hmi-study-transcriber`
+
+Optional overrides:
+
+- `HMI_TRANSCRIBER_DATA_ROOT`
+- `HMI_TRANSCRIBER_TRANSFER_ROOT`
+- `HMI_TRANSCRIBER_MODEL_SUBDIR`
+- `HMI_TRANSCRIBER_CONDA_EXE`
+- `HMI_TRANSCRIBER_ENV_PATH`
 
 ## Hugging Face Model Source
 
@@ -43,6 +62,7 @@ Start with [docs/quick-start.md](docs/quick-start.md).
 That guide is now Docker-first and explains:
 
 - how to pull the image
+- how to choose your own folders
 - how to download the Hugging Face model
 - how to run the app with one Windows batch file
 - how to prepare an offline machine
@@ -65,10 +85,13 @@ The release workflow also publishes:
 
 ## Development Environment
 
-The project still uses Conda with Python 3.11 for development and tests on `E:`:
+The project still uses Conda with Python 3.11 for development and tests. The launcher can point to any Conda installation and env path through environment variables.
+
+Example:
 
 ```powershell
-E:\miniconda3\Scripts\conda.exe env create -p E:\conda-env\hmi-study-transcriber -f environment.yml
+set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
+set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
 ```
 
 ## Licensing
@@ -81,9 +104,9 @@ E:\miniconda3\Scripts\conda.exe env create -p E:\conda-env\hmi-study-transcriber
 Run the current checks from the Conda environment:
 
 ```powershell
-conda run -p E:\conda-env\hmi-study-transcriber ruff format --check .
-conda run -p E:\conda-env\hmi-study-transcriber ruff check .
-conda run -p E:\conda-env\hmi-study-transcriber mypy src
-conda run -p E:\conda-env\hmi-study-transcriber bandit -r src -q
-conda run -p E:\conda-env\hmi-study-transcriber pytest tests/unit -q
+conda run -p <your-conda-env-path> ruff format --check .
+conda run -p <your-conda-env-path> ruff check .
+conda run -p <your-conda-env-path> mypy src
+conda run -p <your-conda-env-path> bandit -r src -q
+conda run -p <your-conda-env-path> pytest tests/unit -q
 ```

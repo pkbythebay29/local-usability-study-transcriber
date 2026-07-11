@@ -39,6 +39,13 @@ def env_bool(name: str, default: bool) -> bool:
     return value.lower() in {"1", "true", "yes", "on"}
 
 
+def default_data_root() -> Path:
+    configured_root = env_optional_str("HMI_TRANSCRIBER_DATA_ROOT")
+    if configured_root is not None:
+        return Path(configured_root)
+    return Path.home() / "hmi-transcriber-data"
+
+
 def default_asr_profile() -> ASRProfileConfig:
     provider = cast(
         Literal["mock", "faster-whisper", "openai-compatible-http"],
@@ -82,19 +89,19 @@ class WorkspaceConfig(BaseModel):
     workspace_root: Path = Field(
         default_factory=lambda: env_path(
             "HMI_TRANSCRIBER_WORKSPACE_ROOT",
-            "E:/speech-to-text-local/workspace",
+            str(default_data_root() / "workspace"),
         )
     )
     model_storage_path: Path = Field(
         default_factory=lambda: env_path(
             "HMI_TRANSCRIBER_MODEL_STORAGE_PATH",
-            "E:/Models/hmi-transcriber",
+            str(default_data_root() / "models"),
         )
     )
     temp_root: Path = Field(
         default_factory=lambda: env_path(
             "HMI_TRANSCRIBER_TEMP_ROOT",
-            "E:/Cache/speech-to-text-local",
+            str(default_data_root() / "temp"),
         )
     )
     offline_mode: bool = Field(
