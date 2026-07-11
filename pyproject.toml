@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hmi-study-transcriber"
+version = "0.1.0"
+description = "Local-first transcription workflow for HMI usability studies."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "pydantic>=2.8,<3.0",
+    "jinja2>=3.1,<4.0",
+    "reportlab>=4.2,<5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "bandit>=1.7,<2.0",
+    "mypy>=1.11,<2.0",
+    "pytest>=8.3,<9.0",
+    "pytest-cov>=5.0,<6.0",
+    "ruff>=0.5.0,<0.7.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+cache-dir = "E:/Cache/speech-to-text-local/tool-cache/ruff"
+
+[tool.ruff.lint]
+select = [
+    "B",
+    "E",
+    "F",
+    "I",
+    "N",
+    "UP",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+cache_dir = "E:/Cache/speech-to-text-local/tool-cache/pytest"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+strict = true
+warn_unused_configs = true
+explicit_package_bases = true
+
+[tool.bandit]
+exclude_dirs = ["tests"]

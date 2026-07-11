@@ -1,0 +1,16 @@
+name: hmi-study-transcriber
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - ffmpeg
+  - jinja2>=3.1,<4.0
+  - pydantic>=2.8,<3.0
+  - reportlab>=4.2,<5.0
+  - pip:
+      - bandit>=1.7,<2.0
+      - mypy>=1.11,<2.0
+      - pytest>=8.3,<9.0
+      - pytest-cov>=5.0,<6.0
+      - ruff>=0.5.0,<0.7.0
