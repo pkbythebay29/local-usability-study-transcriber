@@ -1,130 +1,190 @@
 # Quick Start
 
-## Fastest path for normal users
+## Goal
 
-If you are trying to use the tool and do not want to set up Conda, use the Docker path.
+Get the app running on Windows with the default local ASR model:
 
-You need:
+- provider: `ark-asr-transformers`
+- Hugging Face repo: `AutoArk-AI/ARK-ASR-3B`
+- local model folder: `<data-root>\models\ARK-ASR-3B`
 
-- Docker Desktop installed on Windows
-- the public Docker image `ghcr.io/pkbythebay29/local-usability-study-transcriber:latest`
-- the Hugging Face inference model snapshot for `large-v3-turbo`
-- any folder you want to use for app data, for example `C:\Users\<you>\hmi-transcriber-data` or `D:\hmi-transcriber-data`
+If you want a different model later, the swap flow is the same:
 
-The scripts no longer require `E:`. By default they use:
+1. Download the model on a connected PC.
+2. Copy the whole model folder to the ASR machine.
+3. Start the app with the matching provider, model name, and folder name.
 
-- data root: `%USERPROFILE%\hmi-transcriber-data`
-- transfer root: `%USERPROFILE%\Downloads\hmi-transcriber-transfer`
+## 1. Pick your app data folder
 
-You can override those defaults with:
+Choose any folder you want. Examples:
 
-- `HMI_TRANSCRIBER_DATA_ROOT`
-- `HMI_TRANSCRIBER_TRANSFER_ROOT`
-- `HMI_TRANSCRIBER_MODEL_SUBDIR`
+- `C:\Users\<you>\hmi-transcriber-data`
+- `D:\hmi-transcriber-data`
+- `D:\speech\study-transcriber`
 
-## 1. Pull the Docker image
-
-```powershell
-docker pull ghcr.io/pkbythebay29/local-usability-study-transcriber:latest
-```
-
-## 2. Choose your data folder
-
-Example:
+Set it once in the shell you are using:
 
 ```powershell
 set HMI_TRANSCRIBER_DATA_ROOT=D:\hmi-transcriber-data
 ```
 
-If you skip this, the scripts use `%USERPROFILE%\hmi-transcriber-data`.
+If you skip this, the scripts use:
 
-## 3. Download the model from Hugging Face
+```text
+%USERPROFILE%\hmi-transcriber-data
+```
 
-Recommended model alias:
+The app will use these subfolders automatically:
 
-- `large-v3-turbo`
+```text
+<data-root>\models\
+<data-root>\workspace\
+<data-root>\temp\
+```
 
-In the `faster-whisper` build used by this app, that alias resolves to:
+## 2. Decide how you want to run the app
 
-- Hugging Face repo: `mobiuslabsgmbh/faster-whisper-large-v3-turbo`
+Normal user path:
 
-Recommended Windows command:
+- Docker Desktop
+
+Developer or no-Docker path:
+
+- Conda
+
+## 3. Docker quick start
+
+### 3.1 Make sure Docker Desktop is running
+
+Open Docker Desktop and wait until it shows that Docker is running.
+
+### 3.2 Pull the runtime image on the connected PC
+
+```powershell
+docker pull ghcr.io/pkbythebay29/local-usability-study-transcriber:latest
+```
+
+### 3.3 Download the default model on the connected PC
+
+Default model page:
+
+- [https://huggingface.co/AutoArk-AI/ARK-ASR-3B](https://huggingface.co/AutoArk-AI/ARK-ASR-3B)
+- [https://huggingface.co/AutoArk-AI/ARK-ASR-3B/tree/main](https://huggingface.co/AutoArk-AI/ARK-ASR-3B/tree/main)
+
+Fastest path:
 
 ```powershell
 docker_download_model.bat
 ```
 
-Equivalent direct command:
+Explicit path:
 
 ```powershell
-docker run --rm -v %HMI_TRANSCRIBER_DATA_ROOT%\models:/data/models ghcr.io/pkbythebay29/local-usability-study-transcriber:latest python scripts/download_hf_model.py --model-name large-v3-turbo --output-dir /data/models/faster-whisper-large-v3-turbo
+docker_download_model.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
 ```
 
-What gets downloaded for inference use:
+That creates:
 
-- `model.bin`
+```text
+<data-root>\models\ARK-ASR-3B\
+```
+
+Important files inside that folder include:
+
+- `model-00001-of-00002.safetensors`
+- `model-00002-of-00002.safetensors`
+- `model.safetensors.index.json`
 - `config.json`
-- `tokenizer.json`
+- `configuration_arkasr.py`
+- `modeling_arkasr.py`
+- `modeling_audio.py`
+- `processing_arkasr.py`
+- `processor_config.json`
 - `preprocessor_config.json`
-- `vocabulary.*`
+- `tokenizer.json`
+- `tokenizer_config.json`
+- `vocab.json`
+- `merges.txt`
+- `added_tokens.json`
+- `chat_template.jinja`
+- `generation_config.json`
+- `special_tokens_map.json`
 
-Important note:
-
-- download the whole model folder, not a single file
-- this app expects the `faster-whisper` / CTranslate2 layout above
-- do not use a `.gguf` file for this path
-
-## 4. Start the app
-
-Recommended Windows command:
+### 3.4 Start the app with the default model
 
 ```powershell
 docker_run_hmi_transcriber.bat
 ```
 
-That launcher mounts these host folders under your chosen data root:
+Explicit path:
 
-- `<data-root>\workspace`
-- `<data-root>\models`
-- `<data-root>\temp`
+```powershell
+docker_run_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+```
 
-It also sets the container defaults so the app starts in inference-only offline mode and looks for:
-
-- model path: `/data/models/faster-whisper-large-v3-turbo`
-- ASR model name: `large-v3-turbo`
-- diarization: `simple`
-
-## 5. Open the UI
-
-After the container starts, open:
+Then open:
 
 - [http://localhost:8501](http://localhost:8501)
 
-## 6. Process your first recording
+## 4. Conda quick start
+
+### 4.1 Create or update the Conda environment
+
+```powershell
+conda env update -p D:\conda-env\hmi-study-transcriber -f environment.yml
+```
+
+### 4.2 Point the launcher at your Conda install
+
+```powershell
+set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
+set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
+set HMI_TRANSCRIBER_DATA_ROOT=D:\hmi-transcriber-data
+```
+
+### 4.3 Download the default model
+
+```powershell
+download_model_conda.bat
+```
+
+Explicit path:
+
+```powershell
+download_model_conda.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+```
+
+### 4.4 Start the app
+
+```powershell
+start_hmi_transcriber.bat
+```
+
+Explicit path:
+
+```powershell
+start_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+```
+
+Then open:
+
+- [http://localhost:8501](http://localhost:8501)
+
+## 5. Process your first recording
 
 Inside the app:
 
-1. Open `New Job`
-2. Upload an `MP4`
-3. Enter a study title
-4. Leave `ASR provider` as `faster-whisper`
-5. Leave `ASR model` as `large-v3-turbo`
-6. Leave `Diarization provider` as `simple`
-7. Click `Start transcription`
+1. Open `New Job`.
+2. Upload an `MP4`.
+3. Enter a study title.
+4. Leave `ASR provider` as `ark-asr-transformers`.
+5. Leave `ASR model` as `AutoArk-AI/ARK-ASR-3B`.
+6. Leave `Diarization provider` as `simple`.
+7. Click `Start transcription`.
 
-## 7. Review and export
+## 6. Where the outputs go
 
-After processing finishes:
-
-- open the `Review` page
-- rename speakers
-- edit transcript text
-- exclude any segments you do not want exported
-- click `Save edits and regenerate exports`
-
-## 8. Find the outputs
-
-Job outputs are written under:
+Outputs are written under:
 
 ```text
 <data-root>\workspace\<job-id>\
@@ -139,55 +199,136 @@ Important files:
 - `outputs\transcript.pdf`
 - `outputs\manifest.json`
 
-## 9. Offline machine setup
+## 7. How to swap models
 
-On a connected machine:
+The same three-part pattern works for both Docker and Conda:
 
-1. Choose `HMI_TRANSCRIBER_DATA_ROOT`
-2. Run `docker_download_model.bat`
-3. Run `docker_save_image_for_offline.bat`
-4. Copy these to removable storage:
-   - `<data-root>\models\faster-whisper-large-v3-turbo\`
-   - `<transfer-root>\local-usability-study-transcriber-docker-latest.tar`
+1. Download the new model on a connected PC.
+2. Copy the whole model folder to `<data-root>\models\<folder-name>\` on the ASR machine.
+3. Launch with the matching provider, model name, and folder name.
 
-On the offline machine:
+### 7.1 Keep using the default ARK model
 
-1. Load the image:
+Docker:
 
 ```powershell
-docker load -i <transfer-root>\local-usability-study-transcriber-docker-latest.tar
+docker_download_model.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+docker_run_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
 ```
 
-2. Copy the model folder under your chosen data root:
+Conda:
+
+```powershell
+download_model_conda.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+start_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+```
+
+### 7.2 Switch to faster-whisper large-v3-turbo
+
+Connected PC, Docker path:
+
+```powershell
+docker_download_model.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+```
+
+Connected PC, Conda path:
+
+```powershell
+download_model_conda.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+```
+
+Copy this folder to the ASR machine:
 
 ```text
 <data-root>\models\faster-whisper-large-v3-turbo\
 ```
 
-3. Set `HMI_TRANSCRIBER_DATA_ROOT` if needed, then run:
+Run it on the ASR machine with Docker:
 
 ```powershell
-docker_run_hmi_transcriber.bat
+docker_run_hmi_transcriber.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
 ```
 
-## 10. Conda path for developers
-
-The Conda environment is still the supported development and test path for this repository. The launcher is now flexible here too.
-
-Default variables:
-
-- `HMI_TRANSCRIBER_CONDA_EXE=%USERPROFILE%\miniconda3\Scripts\conda.exe`
-- `HMI_TRANSCRIBER_ENV_PATH=%USERPROFILE%\hmi-transcriber-conda\hmi-study-transcriber`
-
-Example:
+Run it on the ASR machine with Conda:
 
 ```powershell
-set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
-set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
+start_hmi_transcriber.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
 ```
 
-Then run:
+If you want the app to remember that choice, open `Settings` and save:
+
+- `Active ASR provider`: `faster-whisper`
+- `Active ASR model name`: `large-v3-turbo`
+- `Active ASR model path`: `<data-root>\models\faster-whisper-large-v3-turbo`
+
+### 7.3 Switch to a different Hugging Face ARK-style repo
+
+On the connected PC, Docker path:
 
 ```powershell
-start_hmi_transcriber.bat
+docker_download_model.bat ark-asr-transformers <hugging-face-repo> <folder-name>
+```
+
+On the connected PC, Conda path:
+
+```powershell
+download_model_conda.bat ark-asr-transformers <hugging-face-repo> <folder-name>
+```
+
+Copy the folder to:
+
+```text
+<data-root>\models\<folder-name>\
+```
+
+Then run either:
+
+```powershell
+docker_run_hmi_transcriber.bat ark-asr-transformers <hugging-face-repo> <folder-name>
+```
+
+or:
+
+```powershell
+start_hmi_transcriber.bat ark-asr-transformers <hugging-face-repo> <folder-name>
+```
+
+## 8. Offline transfer checklist
+
+On the connected PC:
+
+1. Pull the Docker image if you plan to use Docker.
+2. Download the model folder you want.
+3. If you plan to use Docker on the air-gapped PC, run `docker_save_image_for_offline.bat`.
+4. Copy the model folder to removable media.
+5. Copy the Docker `.tar` file too if you plan to use Docker.
+
+On the air-gapped PC:
+
+1. Copy the model folder into `<data-root>\models\<folder-name>\`.
+2. If using Docker, run `docker load -i <path-to-tar-file>`.
+3. Start the app with the matching launcher command.
+
+## 9. Manual fallback if you do not want to use the helpers
+
+For the default model, manually download the folder contents from:
+
+- [https://huggingface.co/AutoArk-AI/ARK-ASR-3B/tree/main](https://huggingface.co/AutoArk-AI/ARK-ASR-3B/tree/main)
+
+Place the files under:
+
+```text
+<data-root>\models\ARK-ASR-3B\
+```
+
+Then run either:
+
+```powershell
+docker_run_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
+```
+
+or:
+
+```powershell
+start_hmi_transcriber.bat ark-asr-transformers AutoArk-AI/ARK-ASR-3B ARK-ASR-3B
 ```

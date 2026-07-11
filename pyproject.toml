@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hmi-study-transcriber"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local-first transcription workflow for HMI usability studies."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
@@ -17,6 +17,10 @@ dependencies = [
     "reportlab>=4.2,<5.0",
     "streamlit>=1.37,<2.0",
     "faster-whisper>=1.0,<2.0",
+    "transformers>=4.45,<5.0",
+    "torch>=2.4,<3.0",
+    "accelerate>=0.33,<1.0",
+    "safetensors>=0.4,<1.0",
 ]
 
 [project.optional-dependencies]
@@ -38,7 +42,7 @@ where = ["src"]
 target-version = "py311"
 line-length = 100
 src = ["src", "tests"]
-cache-dir = "E:/Cache/speech-to-text-local/tool-cache/ruff"
+cache-dir = ".tool-cache/ruff"
 
 [tool.ruff.lint]
 select = [
@@ -55,10 +59,10 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.pytest.ini_options]
-addopts = "--basetemp=E:/Cache/speech-to-text-local/tool-cache/pytest-temp"
+addopts = "--basetemp=.tool-cache/pytest-temp"
 pythonpath = ["src"]
 testpaths = ["tests"]
-cache_dir = "E:/Cache/speech-to-text-local/tool-cache/pytest"
+cache_dir = ".tool-cache/pytest"
 
 [tool.mypy]
 python_version = "3.11"

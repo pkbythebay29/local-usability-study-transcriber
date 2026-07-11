@@ -21,6 +21,7 @@ from hmi_transcriber.exporters import (
 )
 from hmi_transcriber.persistence import save_json_dict, save_manifest, save_transcript
 from hmi_transcriber.providers.asr import (
+    ArkASRTransformersProvider,
     FasterWhisperProvider,
     MockASRProvider,
     OpenAICompatibleHTTPASRProvider,
@@ -70,9 +71,9 @@ class ProcessingRequest(BaseModel):
     study_id: str | None = None
     language_mode: str = "auto"
     expected_speakers: int | None = Field(default=1, ge=1)
-    asr_provider: str = "mock"
+    asr_provider: str = "ark-asr-transformers"
     diarization_provider: str = "simple"
-    asr_model_name: str = "large-v3-turbo"
+    asr_model_name: str = "AutoArk-AI/ARK-ASR-3B"
     denoise_mode: str = "off"
     http_base_url: str | None = None
 
@@ -220,6 +221,15 @@ class TranscriptionPipeline:
     def _build_asr_provider(self, request: ProcessingRequest) -> SupportsASR:
         if request.asr_provider == "mock":
             return MockASRProvider(model_name=request.asr_model_name)
+        if request.asr_provider == "ark-asr-transformers":
+            profile = self._config.asr.profiles[self._config.asr.active_profile]
+            return ArkASRTransformersProvider(
+                model_name=request.asr_model_name,
+                model_path=profile.model_path,
+                device=profile.device,
+                compute_type=profile.compute_type,
+                local_files_only=self._config.workspace.offline_mode,
+            )
         if request.asr_provider == "faster-whisper":
             profile = self._config.asr.profiles[self._config.asr.active_profile]
             return FasterWhisperProvider(

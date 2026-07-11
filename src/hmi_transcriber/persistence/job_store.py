@@ -10,7 +10,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
-from hmi_transcriber.config import AppConfig
+from hmi_transcriber.config import AppConfig, apply_environment_overrides
 from hmi_transcriber.domain.job import JobManifest, utc_now_iso
 from hmi_transcriber.domain.transcript import TranscriptDocument
 
@@ -75,7 +75,8 @@ def load_config(path: Path) -> AppConfig:
 
     if not path.exists():
         return AppConfig()
-    return AppConfig.model_validate_json(path.read_text(encoding="utf-8"))
+    config = AppConfig.model_validate_json(path.read_text(encoding="utf-8"))
+    return apply_environment_overrides(config)
 
 
 def save_json_dict(path: Path, payload: dict[str, object]) -> None:

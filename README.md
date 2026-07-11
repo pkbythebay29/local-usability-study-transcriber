@@ -7,106 +7,144 @@ Free for research, education and other non-commercial purposes under the PolyFor
 This repository includes a runnable MVP with:
 
 - MP4 validation and FFmpeg-based audio extraction
-- swappable ASR providers for `mock`, `faster-whisper`, and local OpenAI-compatible HTTP servers
+- swappable ASR providers for local Hugging Face models, `faster-whisper`, and local OpenAI-compatible HTTP servers
 - lightweight local diarization providers for `mock`, `simple`, and optional `pyannote`
 - timestamped transcript alignment, persistence, and export to JSON, Markdown, and PDF
 - a Streamlit review app for local processing, speaker renaming, transcript edits, and export refresh
 
-## Recommended User Path
+## Default Runtime and Model
 
-For normal day-to-day users, the recommended path is now:
+The default runtime path for normal users is Docker.
 
-- use the published Docker image
-- download the inference model from Hugging Face with the included helper
-- run the app with the included Windows Docker launcher
-- choose any data root you want instead of being tied to `E:`
+The default ASR configuration is:
 
-Conda remains the supported development and validation path for this repository.
+- provider: `ark-asr-transformers`
+- model repo: `AutoArk-AI/ARK-ASR-3B`
+- local model folder: `<data-root>\models\ARK-ASR-3B`
 
-## Folder Flexibility
+The default model page is:
 
-The app and helper scripts no longer require `E:`.
+- [AutoArk-AI/ARK-ASR-3B](https://huggingface.co/AutoArk-AI/ARK-ASR-3B)
+- [Files tab](https://huggingface.co/AutoArk-AI/ARK-ASR-3B/tree/main)
 
-Default locations:
+That model is a Hugging Face Transformers checkpoint with custom `arkasr` code. It is not a GGUF file and it is not a faster-whisper folder.
 
-- data root: `%USERPROFILE%\hmi-transcriber-data`
-- transfer root: `%USERPROFILE%\Downloads\hmi-transcriber-transfer`
-- Conda env path for the Windows launcher: `%USERPROFILE%\hmi-transcriber-conda\hmi-study-transcriber`
+## Included Windows Helpers
 
-Optional overrides:
-
-- `HMI_TRANSCRIBER_DATA_ROOT`
-- `HMI_TRANSCRIBER_TRANSFER_ROOT`
-- `HMI_TRANSCRIBER_MODEL_SUBDIR`
-- `HMI_TRANSCRIBER_CONDA_EXE`
-- `HMI_TRANSCRIBER_ENV_PATH`
-
-## Hugging Face Model Source
-
-The default inference model is `large-v3-turbo` through `faster-whisper`.
-In the `faster-whisper` build used by this project, that alias resolves to the public Hugging Face repo:
-
-- `mobiuslabsgmbh/faster-whisper-large-v3-turbo`
-
-The included downloader only pulls the app-ready inference files used by `faster-whisper`:
-
-- `model.bin`
-- `config.json`
-- `tokenizer.json`
-- `preprocessor_config.json`
-- `vocabulary.*`
-
-## Quick Start
-
-Start with [docs/quick-start.md](docs/quick-start.md).
-That guide is now Docker-first and explains:
-
-- how to pull the image
-- how to choose your own folders
-- how to download the Hugging Face model
-- how to run the app with one Windows batch file
-- how to prepare an offline machine
-
-For the fuller transfer checklist, see [docs/offline-deployment.md](docs/offline-deployment.md).
-
-## Docker Runtime
-
-Included Windows helpers:
+Docker helpers:
 
 - `docker_download_model.bat`
 - `docker_run_hmi_transcriber.bat`
 - `docker_save_image_for_offline.bat`
 
-The release workflow also publishes:
+Conda helpers:
 
-- a versioned ZIP artifact
-- a Docker image to GHCR
-- a downloadable Docker image tarball artifact for releases
+- `download_model_conda.bat`
+- `start_hmi_transcriber.bat`
+
+All four launcher and downloader scripts accept the same optional arguments:
+
+```powershell
+download_model_conda.bat <provider> <model-name> <model-folder>
+start_hmi_transcriber.bat <provider> <model-name> <model-folder>
+docker_download_model.bat <provider> <model-name> <model-folder>
+docker_run_hmi_transcriber.bat <provider> <model-name> <model-folder>
+```
+
+If you omit the arguments, they use the default ARK model.
+
+## Model Files
+
+For `AutoArk-AI/ARK-ASR-3B`, the helper downloads the files the app expects for local inference, including:
+
+- `model-00001-of-00002.safetensors`
+- `model-00002-of-00002.safetensors`
+- `model.safetensors.index.json`
+- `config.json`
+- `configuration_arkasr.py`
+- `modeling_arkasr.py`
+- `modeling_audio.py`
+- `processing_arkasr.py`
+- `processor_config.json`
+- `preprocessor_config.json`
+- `tokenizer.json`
+- `tokenizer_config.json`
+- `vocab.json`
+- `merges.txt`
+- `added_tokens.json`
+- `chat_template.jinja`
+- `generation_config.json`
+- `special_tokens_map.json`
+
+## Quick Start
+
+Start with [docs/quick-start.md](docs/quick-start.md).
+
+That guide covers:
+
+- Docker quick start for normal users
+- Conda quick start for local non-Docker runs
+- exact steps for downloading the default model on a connected PC
+- exact steps for moving the model to an air-gapped PC
+- exact steps for switching to a different model later
+
+For the fuller transfer checklist, see [docs/offline-deployment.md](docs/offline-deployment.md).
+
+## Default Commands
+
+Docker runtime with the default model:
+
+```powershell
+set HMI_TRANSCRIBER_DATA_ROOT=D:\hmi-transcriber-data
+docker pull ghcr.io/pkbythebay29/local-usability-study-transcriber:latest
+docker_download_model.bat
+docker_run_hmi_transcriber.bat
+```
+
+Conda runtime with the default model:
+
+```powershell
+conda env update -p D:\conda-env\hmi-study-transcriber -f environment.yml
+set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
+set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
+set HMI_TRANSCRIBER_DATA_ROOT=D:\hmi-transcriber-data
+download_model_conda.bat
+start_hmi_transcriber.bat
+```
+
+## Example Model Swap
+
+Switch to faster-whisper `large-v3-turbo`:
+
+```powershell
+docker_download_model.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+docker_run_hmi_transcriber.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+```
+
+Or with Conda:
+
+```powershell
+download_model_conda.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+start_hmi_transcriber.bat faster-whisper large-v3-turbo faster-whisper-large-v3-turbo
+```
 
 ## Development Environment
 
-The project still uses Conda with Python 3.11 for development and tests. The launcher can point to any Conda installation and env path through environment variables.
-
-Example:
-
-```powershell
-set HMI_TRANSCRIBER_CONDA_EXE=D:\miniconda3\Scripts\conda.exe
-set HMI_TRANSCRIBER_ENV_PATH=D:\conda-env\hmi-study-transcriber
-```
-
-## Licensing
-
-- [LICENSE](LICENSE): PolyForm Noncommercial 1.0.0
-- [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md): commercial-use contact note
+The repository uses Conda with Python 3.11 for development and validation.
 
 ## Quality Gates
 
-Run the current checks from the Conda environment:
+Run the checks from the Conda environment:
 
 ```powershell
 conda run -p <your-conda-env-path> ruff format --check .
 conda run -p <your-conda-env-path> ruff check .
 conda run -p <your-conda-env-path> mypy src
 conda run -p <your-conda-env-path> bandit -r src -q
-conda run -p <your-conda-env-path> pytest tests/unit -q
+conda run -p <your-conda-env-path> pytest -q
 ```
+
+## Licensing
+
+- [LICENSE](LICENSE): PolyForm Noncommercial 1.0.0
+- [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md): commercial-use contact note

@@ -23,7 +23,7 @@ def detect_cpu_gpu_info() -> dict[str, str]:
         "processor": platform.processor() or "Unknown",
     }
     try:
-        import torch  # type: ignore[import-not-found]
+        import torch
 
         info["cuda"] = "available" if torch.cuda.is_available() else "not available"
     except Exception:

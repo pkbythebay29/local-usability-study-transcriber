@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import streamlit as st
 
-from hmi_transcriber.config import AppConfig, ASRProfileConfig
+from hmi_transcriber.config import AppConfig, ASRProfileConfig, AsrProviderLiteral
 from hmi_transcriber.persistence import (
     load_config,
     load_manifest,
@@ -18,6 +19,14 @@ from hmi_transcriber.persistence import (
 from hmi_transcriber.pipeline import ProcessingRequest, TranscriptionPipeline
 from hmi_transcriber.services import detect_cpu_gpu_info, detect_ffmpeg_status
 from hmi_transcriber.version import __version__
+
+ASR_PROVIDER_OPTIONS = [
+    "ark-asr-transformers",
+    "faster-whisper",
+    "openai-compatible-http",
+    "mock",
+]
+DIARIZATION_PROVIDER_OPTIONS = ["simple", "mock", "pyannote"]
 
 
 def config_path(config: AppConfig) -> Path:
@@ -37,6 +46,12 @@ def current_asr_profile(config: AppConfig) -> ASRProfileConfig:
     return config.asr.profiles[config.asr.active_profile]
 
 
+def provider_index(provider_id: str) -> int:
+    if provider_id in ASR_PROVIDER_OPTIONS:
+        return ASR_PROVIDER_OPTIONS.index(provider_id)
+    return 0
+
+
 def render_asr_access_hint(
     config: AppConfig,
     asr_provider: str,
@@ -44,11 +59,30 @@ def render_asr_access_hint(
     http_base_url: str,
 ) -> None:
     profile = current_asr_profile(config)
-    if asr_provider == "faster-whisper":
-        configured_model_path = str(profile.model_path) if profile.model_path else "Not configured"
+    configured_model_path = str(profile.model_path) if profile.model_path else "Not configured"
+
+    if asr_provider == "ark-asr-transformers":
         st.info(
-            "Direct local model mode. The app will use the active ASR profile model path if one is "
-            "configured. If it is blank, faster-whisper will resolve the model by name instead."
+            "Direct local Hugging Face mode. This is the default path for ARK-ASR models such as "
+            "AutoArk-AI/ARK-ASR-3B. Download the full model folder on a connected PC, copy it to "
+            "the ASR machine, and point the active model path at that folder."
+        )
+        st.code(
+            "\n".join(
+                [
+                    f"Active profile: {config.asr.active_profile}",
+                    f"Configured model path: {configured_model_path}",
+                    f"Model name for this job: {asr_model_name}",
+                ]
+            )
+        )
+        return
+
+    if asr_provider == "faster-whisper":
+        st.info(
+            "Direct local faster-whisper mode. The app will use the active ASR profile "
+            "model path if one is configured. If it is blank, faster-whisper will "
+            "resolve the model by name instead."
         )
         st.code(
             "\n".join(
@@ -62,20 +96,24 @@ def render_asr_access_hint(
         return
 
     effective_url = http_base_url or profile.base_url or "Not configured"
-    st.info(
-        "Local server mode. The app will send the cleaned WAV file to a local OpenAI-compatible "
-        "transcription endpoint."
-    )
-    st.code(
-        "\n".join(
-            [
-                f"Active profile: {config.asr.active_profile}",
-                f"Effective base URL: {effective_url}",
-                f"Transcription path: {profile.transcription_path}",
-                f"Model name for this job: {asr_model_name}",
-            ]
+    if asr_provider == "openai-compatible-http":
+        st.info(
+            "Local server mode. The app will send the cleaned WAV file to a local "
+            "OpenAI-compatible transcription endpoint."
         )
-    )
+        st.code(
+            "\n".join(
+                [
+                    f"Active profile: {config.asr.active_profile}",
+                    f"Effective base URL: {effective_url}",
+                    f"Transcription path: {profile.transcription_path}",
+                    f"Model name for this job: {asr_model_name}",
+                ]
+            )
+        )
+        return
+
+    st.info("Mock mode. Useful for smoke tests when you want to verify the UI and export flow.")
 
 
 def render_home(config: AppConfig) -> None:
@@ -95,6 +133,8 @@ def render_home(config: AppConfig) -> None:
     st.write("Processor:", runtime_info["processor"])
     st.write("CUDA:", runtime_info["cuda"])
     st.write("Active ASR profile:", config.asr.active_profile)
+    st.write("Default ASR provider:", profile.provider)
+    st.write("Default ASR model name:", profile.model_name)
     st.write(
         "Configured ASR model path:",
         str(profile.model_path) if profile.model_path else "Not configured",
@@ -116,6 +156,7 @@ def render_home(config: AppConfig) -> None:
 
 def render_new_job(config: AppConfig) -> None:
     st.header("New Job")
+    profile = current_asr_profile(config)
     upload = st.file_uploader("MP4 recording", type=["mp4", "m4v", "mov"])
     study_title = st.text_input("Study title", value="HMI Study")
     study_id = st.text_input("Study ID", value="")
@@ -123,13 +164,17 @@ def render_new_job(config: AppConfig) -> None:
     expected_speakers = st.selectbox("Expected speakers", [1, 2, 3, 4], index=1)
     asr_provider = st.selectbox(
         "ASR provider",
-        ["mock", "faster-whisper", "openai-compatible-http"],
-        index=1,
+        ASR_PROVIDER_OPTIONS,
+        index=provider_index(profile.provider),
     )
-    asr_model_name = st.text_input("ASR model", value="large-v3-turbo")
-    http_base_url = st.text_input("HTTP base URL", value="http://127.0.0.1:8080")
+    asr_model_name = st.text_input("ASR model", value=profile.model_name)
+    http_base_url = st.text_input("HTTP base URL", value=profile.base_url or "")
     diarization_provider = st.selectbox(
-        "Diarization provider", ["simple", "mock", "pyannote"], index=0
+        "Diarization provider",
+        DIARIZATION_PROVIDER_OPTIONS,
+        index=DIARIZATION_PROVIDER_OPTIONS.index(
+            config.diarization.profiles[config.diarization.active_profile].provider
+        ),
     )
     denoise_mode = st.selectbox("Noise cleaning mode", ["off", "light", "industrial"], index=0)
 
@@ -292,9 +337,15 @@ def render_settings(config: AppConfig) -> AppConfig:
     profile = config.asr.profiles[active_asr]
     st.subheader("Active ASR profile settings")
     st.caption(
-        "Use these fields to tell the app whether it should load a local faster-whisper model "
-        "folder or call a local HTTP transcription server."
+        "Use these fields to switch between the default ARK-ASR local model path, a faster-whisper "
+        "folder, or a local HTTP transcription service."
     )
+    profile_provider = st.selectbox(
+        "Active ASR provider",
+        ASR_PROVIDER_OPTIONS,
+        index=provider_index(profile.provider),
+    )
+    profile_model_name = st.text_input("Active ASR model name", value=profile.model_name)
     profile_model_path = st.text_input(
         "Active ASR model path",
         value="" if profile.model_path is None else str(profile.model_path),
@@ -325,6 +376,8 @@ def render_settings(config: AppConfig) -> AppConfig:
         config.diarization.active_profile = active_diarization
 
         selected_profile = config.asr.profiles[active_asr]
+        selected_profile.provider = cast(AsrProviderLiteral, profile_provider)
+        selected_profile.model_name = profile_model_name.strip() or selected_profile.model_name
         selected_profile.model_path = (
             Path(profile_model_path) if profile_model_path.strip() else None
         )

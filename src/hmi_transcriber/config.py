@@ -8,6 +8,15 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+AsrProviderLiteral = Literal[
+    "mock",
+    "ark-asr-transformers",
+    "faster-whisper",
+    "openai-compatible-http",
+]
+DiarizationProviderLiteral = Literal["mock", "simple", "pyannote"]
+DenoiseModeLiteral = Literal["off", "light", "industrial"]
+
 
 def env_str(name: str, default: str) -> str:
     value = os.getenv(name)
@@ -46,15 +55,33 @@ def default_data_root() -> Path:
     return Path.home() / "hmi-transcriber-data"
 
 
+def default_model_subdir() -> str:
+    return env_str("HMI_TRANSCRIBER_MODEL_SUBDIR", "ARK-ASR-3B")
+
+
+def default_model_storage_path() -> Path:
+    return env_path(
+        "HMI_TRANSCRIBER_MODEL_STORAGE_PATH",
+        str(default_data_root() / "models"),
+    )
+
+
+def default_asr_model_path() -> Path | None:
+    explicit_path = env_optional_path("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_PATH")
+    if explicit_path is not None:
+        return explicit_path
+    return default_model_storage_path() / default_model_subdir()
+
+
 def default_asr_profile() -> ASRProfileConfig:
     provider = cast(
-        Literal["mock", "faster-whisper", "openai-compatible-http"],
-        env_str("HMI_TRANSCRIBER_DEFAULT_ASR_PROVIDER", "faster-whisper"),
+        AsrProviderLiteral,
+        env_str("HMI_TRANSCRIBER_DEFAULT_ASR_PROVIDER", "ark-asr-transformers"),
     )
     return ASRProfileConfig(
         provider=provider,
-        model_name=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_NAME", "large-v3-turbo"),
-        model_path=env_optional_path("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_PATH"),
+        model_name=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_NAME", "AutoArk-AI/ARK-ASR-3B"),
+        model_path=default_asr_model_path(),
         device=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_DEVICE", "auto"),
         compute_type=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_COMPUTE_TYPE", "auto"),
         base_url=env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_BASE_URL"),
@@ -69,7 +96,7 @@ def default_asr_profile() -> ASRProfileConfig:
 
 def default_diarization_profile() -> DiarizationProfileConfig:
     provider = cast(
-        Literal["mock", "simple", "pyannote"],
+        DiarizationProviderLiteral,
         env_str("HMI_TRANSCRIBER_DEFAULT_DIARIZATION_PROVIDER", "simple"),
     )
     return DiarizationProfileConfig(
@@ -92,12 +119,7 @@ class WorkspaceConfig(BaseModel):
             str(default_data_root() / "workspace"),
         )
     )
-    model_storage_path: Path = Field(
-        default_factory=lambda: env_path(
-            "HMI_TRANSCRIBER_MODEL_STORAGE_PATH",
-            str(default_data_root() / "models"),
-        )
-    )
+    model_storage_path: Path = Field(default_factory=default_model_storage_path)
     temp_root: Path = Field(
         default_factory=lambda: env_path(
             "HMI_TRANSCRIBER_TEMP_ROOT",
@@ -114,7 +136,7 @@ class ASRProfileConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: Literal["mock", "faster-whisper", "openai-compatible-http"] = "mock"
+    provider: AsrProviderLiteral = "mock"
     model_name: str = "mock-small"
     model_path: Path | None = None
     device: str = "cpu"
@@ -148,7 +170,7 @@ class DiarizationProfileConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    provider: Literal["mock", "simple", "pyannote"] = "simple"
+    provider: DiarizationProviderLiteral = "simple"
     model_name: str = "simple-timeline"
     min_speakers: int | None = Field(default=None, ge=1)
     max_speakers: int | None = Field(default=None, ge=1)
@@ -186,9 +208,9 @@ class DenoiseConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    default_mode: Literal["off", "light", "industrial"] = Field(
+    default_mode: DenoiseModeLiteral = Field(
         default_factory=lambda: cast(
-            Literal["off", "light", "industrial"],
+            DenoiseModeLiteral,
             env_str("HMI_TRANSCRIBER_DEFAULT_DENOISE_MODE", "off"),
         )
     )
@@ -203,3 +225,87 @@ class AppConfig(BaseModel):
     asr: ASRConfig = Field(default_factory=ASRConfig)
     diarization: DiarizationConfig = Field(default_factory=DiarizationConfig)
     denoise: DenoiseConfig = Field(default_factory=DenoiseConfig)
+
+
+def apply_environment_overrides(config: AppConfig) -> AppConfig:
+    if env_optional_str("HMI_TRANSCRIBER_DATA_ROOT") or env_optional_str(
+        "HMI_TRANSCRIBER_WORKSPACE_ROOT"
+    ):
+        config.workspace.workspace_root = env_path(
+            "HMI_TRANSCRIBER_WORKSPACE_ROOT",
+            str(default_data_root() / "workspace"),
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DATA_ROOT") or env_optional_str(
+        "HMI_TRANSCRIBER_MODEL_STORAGE_PATH"
+    ):
+        config.workspace.model_storage_path = default_model_storage_path()
+    if env_optional_str("HMI_TRANSCRIBER_DATA_ROOT") or env_optional_str(
+        "HMI_TRANSCRIBER_TEMP_ROOT"
+    ):
+        config.workspace.temp_root = env_path(
+            "HMI_TRANSCRIBER_TEMP_ROOT",
+            str(default_data_root() / "temp"),
+        )
+    if env_optional_str("HMI_TRANSCRIBER_OFFLINE_MODE") is not None:
+        config.workspace.offline_mode = env_bool("HMI_TRANSCRIBER_OFFLINE_MODE", True)
+
+    active_profile = config.asr.profiles[config.asr.active_profile]
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_ASR_PROVIDER") is not None:
+        active_profile.provider = cast(
+            AsrProviderLiteral,
+            env_str("HMI_TRANSCRIBER_DEFAULT_ASR_PROVIDER", active_profile.provider),
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_NAME") is not None:
+        active_profile.model_name = env_str(
+            "HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_NAME",
+            active_profile.model_name,
+        )
+    if (
+        env_optional_str("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_PATH") is not None
+        or env_optional_str("HMI_TRANSCRIBER_MODEL_SUBDIR") is not None
+        or env_optional_str("HMI_TRANSCRIBER_DATA_ROOT") is not None
+        or env_optional_str("HMI_TRANSCRIBER_MODEL_STORAGE_PATH") is not None
+    ):
+        active_profile.model_path = default_asr_model_path()
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_ASR_DEVICE") is not None:
+        active_profile.device = env_str("HMI_TRANSCRIBER_DEFAULT_ASR_DEVICE", active_profile.device)
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_ASR_COMPUTE_TYPE") is not None:
+        active_profile.compute_type = env_str(
+            "HMI_TRANSCRIBER_DEFAULT_ASR_COMPUTE_TYPE",
+            active_profile.compute_type,
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_BASE_URL") is not None:
+        active_profile.base_url = env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_BASE_URL")
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_TRANSCRIPTION_PATH") is not None:
+        active_profile.transcription_path = env_str(
+            "HMI_TRANSCRIBER_DEFAULT_HTTP_TRANSCRIPTION_PATH",
+            active_profile.transcription_path,
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_TIMEOUT_SECONDS") is not None:
+        active_profile.timeout_seconds = int(
+            env_str(
+                "HMI_TRANSCRIBER_DEFAULT_HTTP_TIMEOUT_SECONDS",
+                str(active_profile.timeout_seconds),
+            )
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_API_KEY_ENV") is not None:
+        active_profile.api_key_env = env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_API_KEY_ENV")
+
+    active_diarization = config.diarization.profiles[config.diarization.active_profile]
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_DIARIZATION_PROVIDER") is not None:
+        active_diarization.provider = cast(
+            DiarizationProviderLiteral,
+            env_str("HMI_TRANSCRIBER_DEFAULT_DIARIZATION_PROVIDER", active_diarization.provider),
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_DIARIZATION_MODEL_NAME") is not None:
+        active_diarization.model_name = env_str(
+            "HMI_TRANSCRIBER_DEFAULT_DIARIZATION_MODEL_NAME",
+            active_diarization.model_name,
+        )
+    if env_optional_str("HMI_TRANSCRIBER_DEFAULT_DENOISE_MODE") is not None:
+        config.denoise.default_mode = cast(
+            DenoiseModeLiteral,
+            env_str("HMI_TRANSCRIBER_DEFAULT_DENOISE_MODE", config.denoise.default_mode),
+        )
+
+    return config
