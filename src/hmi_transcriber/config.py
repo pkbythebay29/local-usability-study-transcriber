@@ -2,10 +2,76 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+def env_str(name: str, default: str) -> str:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip()
+
+
+def env_optional_str(name: str) -> str | None:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return None
+    return value.strip()
+
+
+def env_path(name: str, default: str) -> Path:
+    return Path(env_str(name, default))
+
+
+def env_optional_path(name: str) -> Path | None:
+    value = env_optional_str(name)
+    return Path(value) if value is not None else None
+
+
+def env_bool(name: str, default: bool) -> bool:
+    value = env_optional_str(name)
+    if value is None:
+        return default
+    return value.lower() in {"1", "true", "yes", "on"}
+
+
+def default_asr_profile() -> ASRProfileConfig:
+    provider = cast(
+        Literal["mock", "faster-whisper", "openai-compatible-http"],
+        env_str("HMI_TRANSCRIBER_DEFAULT_ASR_PROVIDER", "faster-whisper"),
+    )
+    return ASRProfileConfig(
+        provider=provider,
+        model_name=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_NAME", "large-v3-turbo"),
+        model_path=env_optional_path("HMI_TRANSCRIBER_DEFAULT_ASR_MODEL_PATH"),
+        device=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_DEVICE", "auto"),
+        compute_type=env_str("HMI_TRANSCRIBER_DEFAULT_ASR_COMPUTE_TYPE", "auto"),
+        base_url=env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_BASE_URL"),
+        transcription_path=env_str(
+            "HMI_TRANSCRIBER_DEFAULT_HTTP_TRANSCRIPTION_PATH",
+            "/v1/audio/transcriptions",
+        ),
+        timeout_seconds=int(env_str("HMI_TRANSCRIBER_DEFAULT_HTTP_TIMEOUT_SECONDS", "3600")),
+        api_key_env=env_optional_str("HMI_TRANSCRIBER_DEFAULT_HTTP_API_KEY_ENV"),
+    )
+
+
+def default_diarization_profile() -> DiarizationProfileConfig:
+    provider = cast(
+        Literal["mock", "simple", "pyannote"],
+        env_str("HMI_TRANSCRIBER_DEFAULT_DIARIZATION_PROVIDER", "simple"),
+    )
+    return DiarizationProfileConfig(
+        provider=provider,
+        model_name=env_str(
+            "HMI_TRANSCRIBER_DEFAULT_DIARIZATION_MODEL_NAME",
+            "simple-timeline",
+        ),
+    )
 
 
 class WorkspaceConfig(BaseModel):
@@ -13,10 +79,27 @@ class WorkspaceConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    workspace_root: Path = Path("E:/speech-to-text-local/workspace")
-    model_storage_path: Path = Path("E:/Models/hmi-transcriber")
-    temp_root: Path = Path("E:/Cache/speech-to-text-local")
-    offline_mode: bool = True
+    workspace_root: Path = Field(
+        default_factory=lambda: env_path(
+            "HMI_TRANSCRIBER_WORKSPACE_ROOT",
+            "E:/speech-to-text-local/workspace",
+        )
+    )
+    model_storage_path: Path = Field(
+        default_factory=lambda: env_path(
+            "HMI_TRANSCRIBER_MODEL_STORAGE_PATH",
+            "E:/Models/hmi-transcriber",
+        )
+    )
+    temp_root: Path = Field(
+        default_factory=lambda: env_path(
+            "HMI_TRANSCRIBER_TEMP_ROOT",
+            "E:/Cache/speech-to-text-local",
+        )
+    )
+    offline_mode: bool = Field(
+        default_factory=lambda: env_bool("HMI_TRANSCRIBER_OFFLINE_MODE", True)
+    )
 
 
 class ASRProfileConfig(BaseModel):
@@ -43,14 +126,7 @@ class ASRConfig(BaseModel):
 
     active_profile: str = "default"
     profiles: dict[str, ASRProfileConfig] = Field(
-        default_factory=lambda: {
-            "default": ASRProfileConfig(
-                provider="faster-whisper",
-                model_name="large-v3-turbo",
-                device="auto",
-                compute_type="auto",
-            )
-        }
+        default_factory=lambda: {"default": default_asr_profile()}
     )
 
     @model_validator(mode="after")
@@ -88,9 +164,7 @@ class DiarizationConfig(BaseModel):
 
     active_profile: str = "default"
     profiles: dict[str, DiarizationProfileConfig] = Field(
-        default_factory=lambda: {
-            "default": DiarizationProfileConfig(provider="simple", model_name="simple-timeline")
-        }
+        default_factory=lambda: {"default": default_diarization_profile()}
     )
 
     @model_validator(mode="after")
@@ -105,7 +179,12 @@ class DenoiseConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    default_mode: Literal["off", "light", "industrial"] = "off"
+    default_mode: Literal["off", "light", "industrial"] = Field(
+        default_factory=lambda: cast(
+            Literal["off", "light", "industrial"],
+            env_str("HMI_TRANSCRIBER_DEFAULT_DENOISE_MODE", "off"),
+        )
+    )
 
 
 class AppConfig(BaseModel):

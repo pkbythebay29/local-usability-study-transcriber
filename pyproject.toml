@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hmi-study-transcriber"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local-first transcription workflow for HMI usability studies."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
@@ -55,6 +55,7 @@ quote-style = "double"
 indent-style = "space"
 
 [tool.pytest.ini_options]
+addopts = "--basetemp=E:/Cache/speech-to-text-local/tool-cache/pytest-temp"
 pythonpath = ["src"]
 testpaths = ["tests"]
 cache_dir = "E:/Cache/speech-to-text-local/tool-cache/pytest"

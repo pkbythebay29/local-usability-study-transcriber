@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   build-release-artifact:
@@ -30,14 +31,14 @@ jobs:
           conda run -n hmi-study-transcriber ruff check .
           conda run -n hmi-study-transcriber mypy src
           conda run -n hmi-study-transcriber bandit -r src -q
-          conda run -n hmi-study-transcriber pytest tests/unit -q
+          conda run -n hmi-study-transcriber pytest -q
 
       - name: Build versioned ZIP artifact
         shell: pwsh
         run: |
           conda run -n hmi-study-transcriber python scripts/build_release_artifact.py
 
-      - name: Upload workflow artifact
+      - name: Upload ZIP workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: hmi-study-transcriber-${{ github.ref_name }}
@@ -46,10 +47,53 @@ jobs:
             dist/*.sha256
             dist/*/artifact-manifest.json
 
-      - name: Attach files to GitHub Release
+      - name: Attach ZIP files to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.zip
             dist/*.sha256
+
+  build-docker-image:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: ghcr.io/pkbythebay29/local-usability-study-transcriber
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t "$IMAGE_NAME:${{ github.ref_name }}" -t "$IMAGE_NAME:latest" .
+
+      - name: Export Docker image tarball
+        run: |
+          mkdir -p dist
+          docker save "$IMAGE_NAME:${{ github.ref_name }}" | gzip > "dist/hmi-study-transcriber-docker-${{ github.ref_name }}.tar.gz"
+
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmi-study-transcriber-docker-${{ github.ref_name }}
+          path: dist/hmi-study-transcriber-docker-${{ github.ref_name }}.tar.gz
+
+      - name: Log in to GHCR
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Docker image
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          docker push "$IMAGE_NAME:${{ github.ref_name }}"
+          docker push "$IMAGE_NAME:latest"
+
+      - name: Attach Docker image tarball to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/hmi-study-transcriber-docker-${{ github.ref_name }}.tar.gz

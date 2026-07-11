@@ -14,10 +14,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST_DIR = ROOT / "dist"
 INCLUDE_FILES = [
-    ROOT / "README.md",
-    ROOT / "LICENSE",
+    ROOT / ".dockerignore",
     ROOT / "COMMERCIAL-LICENSE.md",
+    ROOT / "Dockerfile",
+    ROOT / "LICENSE",
+    ROOT / "README.md",
     ROOT / "app.py",
+    ROOT / "docker_download_model.bat",
+    ROOT / "docker_run_hmi_transcriber.bat",
+    ROOT / "docker_save_image_for_offline.bat",
     ROOT / "environment.yml",
     ROOT / "pyproject.toml",
     ROOT / "start_hmi_transcriber.bat",
@@ -25,6 +30,7 @@ INCLUDE_FILES = [
 INCLUDE_DIRECTORIES = [
     ROOT / "config",
     ROOT / "docs",
+    ROOT / "scripts",
     ROOT / "src",
 ]
 

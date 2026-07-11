@@ -227,6 +227,8 @@ class TranscriptionPipeline:
                 model_path=profile.model_path,
                 device=profile.device,
                 compute_type=profile.compute_type,
+                download_root=self._config.workspace.model_storage_path / "hf-cache",
+                local_files_only=self._config.workspace.offline_mode,
             )
         if request.asr_provider == "openai-compatible-http":
             profile = self._config.asr.profiles[self._config.asr.active_profile]

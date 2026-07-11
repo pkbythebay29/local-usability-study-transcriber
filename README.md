@@ -12,68 +12,69 @@ This repository includes a runnable MVP with:
 - timestamped transcript alignment, persistence, and export to JSON, Markdown, and PDF
 - a Streamlit review app for local processing, speaker renaming, transcript edits, and export refresh
 
-## Recommended First Run
+## Recommended User Path
 
-The easiest offline-capable path is:
+For normal day-to-day users, the recommended path is now:
 
-- `faster-whisper` as the ASR provider
-- a predownloaded local faster-whisper model directory on `E:`
-- `simple` diarization
+- use the published Docker image
+- download the inference model from Hugging Face with the included helper
+- run the app with the included Windows Docker launcher
 
-If you prefer a separate inference service, the app can also send audio to a local OpenAI-compatible transcription endpoint.
+Conda remains the supported development and validation path for this repository.
 
-## Licensing
+## Hugging Face Model Source
 
-- [LICENSE](LICENSE): PolyForm Noncommercial 1.0.0
-- [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md): commercial-use contact note
+The default inference model is `large-v3-turbo` through `faster-whisper`.
+In the `faster-whisper` build used by this project, that alias resolves to the public Hugging Face repo:
 
-## Environment
+- `mobiuslabsgmbh/faster-whisper-large-v3-turbo`
 
-The project uses Conda with Python 3.11. Create the environment on `E:`:
+The included downloader only pulls the app-ready inference files used by `faster-whisper`:
+
+- `model.bin`
+- `config.json`
+- `tokenizer.json`
+- `preprocessor_config.json`
+- `vocabulary.*`
+
+## Quick Start
+
+Start with [docs/quick-start.md](docs/quick-start.md).
+That guide is now Docker-first and explains:
+
+- how to pull the image
+- how to download the Hugging Face model
+- how to run the app with one Windows batch file
+- how to prepare an offline machine
+
+For the fuller transfer checklist, see [docs/offline-deployment.md](docs/offline-deployment.md).
+
+## Docker Runtime
+
+Included Windows helpers:
+
+- `docker_download_model.bat`
+- `docker_run_hmi_transcriber.bat`
+- `docker_save_image_for_offline.bat`
+
+The release workflow also publishes:
+
+- a versioned ZIP artifact
+- a Docker image to GHCR
+- a downloadable Docker image tarball artifact for releases
+
+## Development Environment
+
+The project still uses Conda with Python 3.11 for development and tests on `E:`:
 
 ```powershell
 E:\miniconda3\Scripts\conda.exe env create -p E:\conda-env\hmi-study-transcriber -f environment.yml
 ```
 
-## Run The App
+## Licensing
 
-Start the local GUI with:
-
-```powershell
-conda run -p E:\conda-env\hmi-study-transcriber streamlit run app.py
-```
-
-Or use:
-
-```powershell
-start_hmi_transcriber.bat
-```
-
-The launcher first tries `E:\miniconda3\Scripts\conda.exe`. If that is not present, it falls back to `E:\conda-env\hmi-study-transcriber\python.exe` so a copied environment can still run on an offline machine.
-
-## Model Access
-
-The app supports two model access patterns:
-
-- `faster-whisper`: the app loads a model directly from a local model folder or, if no folder is configured, by model name through the faster-whisper cache.
-- `openai-compatible-http`: the app sends the cleaned WAV file to a local transcription server URL such as `http://127.0.0.1:8080/v1/audio/transcriptions`.
-
-For an offline deployment, set the active ASR profile model path in the app Settings page or edit `E:\speech-to-text-local\workspace\app-config.json`.
-
-## Quick Start And Offline Setup
-
-- [docs/quick-start.md](docs/quick-start.md): first-run steps, model configuration, and first transcription
-- [docs/offline-deployment.md](docs/offline-deployment.md): what to download, what to copy to the offline machine, and the assumptions behind that workflow
-
-## Release Artifact
-
-The repository now includes a versioned artifact pipeline:
-
-- `scripts/build_release_artifact.py` creates `dist/hmi-study-transcriber-<version>.zip`
-- `.github/workflows/build-artifact.yml` uploads that ZIP as a workflow artifact
-- pushing a `v*` tag also attaches the ZIP and SHA256 file to a GitHub Release
-
-That artifact is the recommended starting point for a local install or an offline transfer kit.
+- [LICENSE](LICENSE): PolyForm Noncommercial 1.0.0
+- [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md): commercial-use contact note
 
 ## Quality Gates
 

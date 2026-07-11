@@ -18,11 +18,15 @@ class FasterWhisperProvider:
         model_path: Path | None = None,
         device: str = "auto",
         compute_type: str = "auto",
+        download_root: Path | None = None,
+        local_files_only: bool = False,
     ) -> None:
         self._model_name = model_name
         self._model_path = model_path
         self._device = device
         self._compute_type = compute_type
+        self._download_root = download_root
+        self._local_files_only = local_files_only
         self._model: Any | None = None
 
     @property
@@ -36,11 +40,16 @@ class FasterWhisperProvider:
         from faster_whisper import WhisperModel  # type: ignore[import-untyped]
 
         model_reference = str(self._model_path) if self._model_path else self._model_name
+        download_root = None
+        if self._download_root is not None:
+            self._download_root.mkdir(parents=True, exist_ok=True)
+            download_root = str(self._download_root)
         self._model = WhisperModel(
             model_reference,
             device=self._device,
             compute_type=self._compute_type,
-            download_root=None,
+            download_root=download_root,
+            local_files_only=self._local_files_only,
         )
 
     def transcribe(self, audio_path: Path, options: TranscriptionOptions) -> ASRResult:
