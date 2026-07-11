@@ -2,6 +2,8 @@
 
 Windows-first, local-first transcription tooling for industrial HMI usability studies.
 
+Free for research, education and other non-commercial purposes under the PolyForm Noncommercial License. Commercial use requires a separate paid licence.
+
 This repository is currently at Milestone 0:
 
 - repository skeleton;
@@ -11,6 +13,11 @@ This repository is currently at Milestone 0:
 - baseline tests and quality gates.
 
 No media processing, real model inference, or GUI code is implemented yet.
+
+## Licensing
+
+- [LICENSE](LICENSE): PolyForm Noncommercial 1.0.0
+- [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md): commercial-use contact note
 
 ## Environment
 
