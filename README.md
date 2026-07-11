@@ -44,6 +44,16 @@ Or use:
 start_hmi_transcriber.bat
 ```
 
+## Quick Start
+
+See [docs/quick-start.md](docs/quick-start.md) for a short first-run guide covering:
+
+- Conda environment setup;
+- first app launch;
+- recommended local ASR choice;
+- how to process your first MP4;
+- where outputs are written.
+
 ## Quality Gates
 
 Run the current checks from the Conda environment:
