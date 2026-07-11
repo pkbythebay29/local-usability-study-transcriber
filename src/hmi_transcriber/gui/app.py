@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from hmi_transcriber.config import AppConfig
+from hmi_transcriber.config import AppConfig, ASRProfileConfig
 from hmi_transcriber.persistence import (
     load_config,
     load_manifest,
@@ -17,6 +17,7 @@ from hmi_transcriber.persistence import (
 )
 from hmi_transcriber.pipeline import ProcessingRequest, TranscriptionPipeline
 from hmi_transcriber.services import detect_cpu_gpu_info, detect_ffmpeg_status
+from hmi_transcriber.version import __version__
 
 
 def config_path(config: AppConfig) -> Path:
@@ -32,10 +33,58 @@ def list_job_manifest_paths(workspace_root: Path) -> list[Path]:
     return sorted(workspace_root.glob("*/outputs/manifest.json"), reverse=True)
 
 
+def current_asr_profile(config: AppConfig) -> ASRProfileConfig:
+    return config.asr.profiles[config.asr.active_profile]
+
+
+def render_asr_access_hint(
+    config: AppConfig,
+    asr_provider: str,
+    asr_model_name: str,
+    http_base_url: str,
+) -> None:
+    profile = current_asr_profile(config)
+    if asr_provider == "faster-whisper":
+        configured_model_path = str(profile.model_path) if profile.model_path else "Not configured"
+        st.info(
+            "Direct local model mode. The app will use the active ASR profile model path if one is "
+            "configured. If it is blank, faster-whisper will resolve the model by name instead."
+        )
+        st.code(
+            "\n".join(
+                [
+                    f"Active profile: {config.asr.active_profile}",
+                    f"Configured model path: {configured_model_path}",
+                    f"Model name for this job: {asr_model_name}",
+                ]
+            )
+        )
+        return
+
+    effective_url = http_base_url or profile.base_url or "Not configured"
+    st.info(
+        "Local server mode. The app will send the cleaned WAV file to a local OpenAI-compatible "
+        "transcription endpoint."
+    )
+    st.code(
+        "\n".join(
+            [
+                f"Active profile: {config.asr.active_profile}",
+                f"Effective base URL: {effective_url}",
+                f"Transcription path: {profile.transcription_path}",
+                f"Model name for this job: {asr_model_name}",
+            ]
+        )
+    )
+
+
 def render_home(config: AppConfig) -> None:
     st.header("Home")
     ffmpeg_status = detect_ffmpeg_status()
     runtime_info = detect_cpu_gpu_info()
+    profile = current_asr_profile(config)
+
+    st.caption(f"Version {__version__}")
 
     status_columns = st.columns(2)
     status_columns[0].metric("FFmpeg", "Available" if ffmpeg_status["ffmpeg"] else "Missing")
@@ -45,6 +94,11 @@ def render_home(config: AppConfig) -> None:
     st.write("Platform:", runtime_info["platform"])
     st.write("Processor:", runtime_info["processor"])
     st.write("CUDA:", runtime_info["cuda"])
+    st.write("Active ASR profile:", config.asr.active_profile)
+    st.write(
+        "Configured ASR model path:",
+        str(profile.model_path) if profile.model_path else "Not configured",
+    )
 
     st.subheader("Previous Jobs")
     manifest_paths = list_job_manifest_paths(config.workspace.workspace_root)
@@ -78,6 +132,8 @@ def render_new_job(config: AppConfig) -> None:
         "Diarization provider", ["simple", "mock", "pyannote"], index=0
     )
     denoise_mode = st.selectbox("Noise cleaning mode", ["off", "light", "industrial"], index=0)
+
+    render_asr_access_hint(config, asr_provider, asr_model_name, http_base_url)
 
     if st.button("Start transcription", type="primary", disabled=upload is None):
         if upload is None:
@@ -214,6 +270,8 @@ def render_review(config: AppConfig) -> None:
 
 def render_settings(config: AppConfig) -> AppConfig:
     st.header("Settings")
+    st.caption(f"Configuration file: {config_path(config)}")
+
     workspace_root = st.text_input("Workspace root", value=str(config.workspace.workspace_root))
     temp_root = st.text_input("Temp root", value=str(config.workspace.temp_root))
     model_storage_path = st.text_input(
@@ -231,6 +289,33 @@ def render_settings(config: AppConfig) -> AppConfig:
         index=list(config.diarization.profiles.keys()).index(config.diarization.active_profile),
     )
 
+    profile = config.asr.profiles[active_asr]
+    st.subheader("Active ASR profile settings")
+    st.caption(
+        "Use these fields to tell the app whether it should load a local faster-whisper model "
+        "folder or call a local HTTP transcription server."
+    )
+    profile_model_path = st.text_input(
+        "Active ASR model path",
+        value="" if profile.model_path is None else str(profile.model_path),
+    )
+    profile_device = st.text_input("Active ASR device", value=profile.device)
+    profile_compute_type = st.text_input("Active ASR compute type", value=profile.compute_type)
+    profile_base_url = st.text_input("Default HTTP base URL", value=profile.base_url or "")
+    profile_transcription_path = st.text_input(
+        "HTTP transcription path", value=profile.transcription_path
+    )
+    profile_timeout_seconds = st.number_input(
+        "HTTP timeout seconds",
+        min_value=1,
+        step=1,
+        value=profile.timeout_seconds,
+    )
+    profile_api_key_env = st.text_input(
+        "HTTP API key environment variable",
+        value=profile.api_key_env or "",
+    )
+
     if st.button("Save settings"):
         config.workspace.workspace_root = Path(workspace_root)
         config.workspace.temp_root = Path(temp_root)
@@ -238,6 +323,22 @@ def render_settings(config: AppConfig) -> AppConfig:
         config.workspace.offline_mode = offline_mode
         config.asr.active_profile = active_asr
         config.diarization.active_profile = active_diarization
+
+        selected_profile = config.asr.profiles[active_asr]
+        selected_profile.model_path = (
+            Path(profile_model_path) if profile_model_path.strip() else None
+        )
+        selected_profile.device = profile_device.strip() or selected_profile.device
+        selected_profile.compute_type = (
+            profile_compute_type.strip() or selected_profile.compute_type
+        )
+        selected_profile.base_url = profile_base_url.strip() or None
+        selected_profile.transcription_path = (
+            profile_transcription_path.strip() or selected_profile.transcription_path
+        )
+        selected_profile.timeout_seconds = int(profile_timeout_seconds)
+        selected_profile.api_key_env = profile_api_key_env.strip() or None
+
         save_config(config_path(config), config)
         st.success("Settings saved.")
     return config
